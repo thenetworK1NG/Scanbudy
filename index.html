@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#3d8b40">
+  <meta name="description" content="BudScanner — Scan-only checkout">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BudScanner">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.svg">
+  <link rel="stylesheet" href="style.css">
+  <title>BudScanner</title>
+</head>
+<body>
+
+<!-- ╔═══════════════════════════════════════════════════════╗
+     ║  VIEW: SCAN (default)                                ║
+     ╚═══════════════════════════════════════════════════════╝ -->
+<div id="view-scan" class="view">
+
+  <!-- Header: title · member badge · cart badge · install -->
+  <div class="scan-header">
+    <div class="scan-header-title">🌿 BudScanner</div>
+
+    <!-- Linked-member badge (hidden until a member is scanned) -->
+    <div id="scan-member-badge" class="scan-member-badge" hidden>
+      <span class="badge-dot"></span>
+      <span id="scan-member-name">Member</span>
+    </div>
+
+    <!-- Cart badge button -->
+    <button id="scan-cart-badge" class="scan-cart-badge" aria-label="View cart" hidden>
+      🛒
+      <span class="cart-count-pip" id="scan-cart-count">0</span>
+    </button>
+
+    <!-- PWA install -->
+    <button id="install-btn" class="install-btn" hidden>↓ Install</button>
+  </div>
+
+  <!-- Camera viewport -->
+  <div class="scanner-wrap">
+    <!-- html5-qrcode renders its video inside this element -->
+    <div id="reader"></div>
+
+    <!-- Scan-frame overlay drawn in CSS -->
+    <div class="scan-overlay">
+      <div class="scan-frame">
+        <!-- CSS draws the corner brackets; JS adds .pulse class on scan -->
+        <div class="corner-tr"></div>
+        <div class="corner-bl"></div>
+        <div class="scan-line"></div>
+      </div>
+    </div>
+
+    <!-- Loading spinner (visible while camera starts) -->
+    <div id="scan-loader" class="scan-loader-wrap">
+      <div class="scan-spinner"></div>
+    </div>
+  </div>
+
+  <!-- Status text -->
+  <div class="scan-status-bar">
+    <span id="scan-status">Starting camera…</span>
+  </div>
+
+</div><!-- #view-scan -->
+
+
+<!-- ╔═══════════════════════════════════════════════════════╗
+     ║  VIEW: PRODUCT QUANTITY DIALER                       ║
+     ╚═══════════════════════════════════════════════════════╝ -->
+<div id="view-product" class="view">
+
+  <!-- Product info card -->
+  <div class="product-card">
+    <div class="pv-icon" id="pv-icon">📦</div>
+    <div class="pv-details">
+      <div class="pv-name"    id="pv-name">Product</div>
+      <div class="pv-meta">
+        <span id="pv-category"></span>
+        <span id="pv-strain"></span>
+      </div>
+      <div class="pv-price"   id="pv-price">R0.00</div>
+      <div class="pv-stock"   id="pv-stock"></div>
+    </div>
+  </div>
+
+  <!-- Quantity display -->
+  <div class="qty-display-wrap">
+    <span class="qty-display" id="qty-display">0</span>
+    <span class="qty-unit-label" id="pv-unit-label">g</span>
+  </div>
+
+  <!-- Running total -->
+  <div class="qty-running-total" id="qty-total">R0.00</div>
+
+  <!-- Numpad: 1 2 3 / 4 5 6 / 7 8 9 / C 0 ⌫ -->
+  <div class="numpad">
+    <button class="num-key" data-val="1">1</button>
+    <button class="num-key" data-val="2">2</button>
+    <button class="num-key" data-val="3">3</button>
+    <button class="num-key" data-val="4">4</button>
+    <button class="num-key" data-val="5">5</button>
+    <button class="num-key" data-val="6">6</button>
+    <button class="num-key" data-val="7">7</button>
+    <button class="num-key" data-val="8">8</button>
+    <button class="num-key" data-val="9">9</button>
+    <button class="num-key key-special key-clear" id="dialer-clear">C</button>
+    <button class="num-key" data-val="0">0</button>
+    <button class="num-key key-special key-back"  id="dialer-back">⌫</button>
+  </div>
+
+  <!-- Actions -->
+  <div class="pv-actions">
+    <button id="qty-cancel-btn" class="btn-cancel">Cancel</button>
+    <button id="qty-add-btn"    class="btn-add" disabled>Add to Cart</button>
+  </div>
+
+</div><!-- #view-product -->
+
+
+<!-- ╔═══════════════════════════════════════════════════════╗
+     ║  VIEW: MEMBER FOUND                                  ║
+     ╚═══════════════════════════════════════════════════════╝ -->
+<div id="view-member" class="view">
+
+  <div class="member-scan-icon">🪪</div>
+
+  <!-- Member card -->
+  <div class="member-card-box">
+    <div id="mv-type-badge" class="mv-type-badge basic">Basic</div>
+    <div id="mv-number"     class="mv-number">BUD-000</div>
+    <div id="mv-name"       class="mv-name">Member Name</div>
+    <div class="mv-stats">
+      <span id="mv-spent">Spent: R0.00</span>
+      <span id="mv-visits">Visits: 0</span>
+    </div>
+    <div id="mv-expiry" class="mv-expiry"></div>
+  </div>
+
+  <!-- Action buttons -->
+  <div class="member-actions">
+    <button id="mv-link-btn"   class="btn-link">Link to Sale</button>
+    <button id="mv-unlink-btn" class="btn-unlink" hidden>Unlink Member</button>
+    <button id="mv-cancel-btn" class="btn-back-scan">Cancel — Back to Scan</button>
+  </div>
+
+</div><!-- #view-member -->
+
+
+<!-- ╔═══════════════════════════════════════════════════════╗
+     ║  VIEW: CART                                          ║
+     ╚═══════════════════════════════════════════════════════╝ -->
+<div id="view-cart" class="view">
+
+  <!-- Cart header -->
+  <div class="cart-header">
+    <button id="cart-back-btn" class="btn-icon-back" aria-label="Back to scan">←</button>
+    <h2>Cart</h2>
+    <span class="cart-header-sub" id="cart-item-count">0 items</span>
+  </div>
+
+  <!-- Linked member bar -->
+  <div id="cart-member-bar" class="cart-member-bar" hidden>
+    <span class="cmb-dot"></span>
+    <div class="cmb-info">
+      <div class="cmb-name"   id="cart-member-name">Member Name</div>
+      <div class="cmb-number" id="cart-member-number">BUD-000</div>
+    </div>
+    <button id="cart-remove-member" class="cmb-remove">✕ Remove</button>
+  </div>
+
+  <!-- Items list -->
+  <div id="cart-list" class="cart-items-list"></div>
+
+  <!-- Footer: total + action buttons -->
+  <div class="cart-footer">
+    <div class="cart-total-row">
+      <span class="cart-total-label">Total</span>
+      <span class="cart-total-amount" id="cart-grand-total">R0.00</span>
+    </div>
+    <div class="cart-actions">
+      <button id="cart-scan-more" class="btn-scan-more">+ Scan More</button>
+      <button id="checkout-btn"   class="btn-checkout">Checkout</button>
+    </div>
+  </div>
+
+</div><!-- #view-cart -->
+
+
+<!-- ╔═══════════════════════════════════════════════════════╗
+     ║  VIEW: SUCCESS                                       ║
+     ╚═══════════════════════════════════════════════════════╝ -->
+<div id="view-success" class="view">
+  <div class="success-anim">✅</div>
+  <div class="success-title">Sale Complete!</div>
+  <div class="success-total-display" id="success-total">R0.00</div>
+  <div id="success-member" class="success-member-line" hidden></div>
+  <button id="new-sale-btn" class="btn-new-sale">📷 Scan New Sale</button>
+</div>
+
+
+<!-- ── Scripts ───────────────────────────────────────────── -->
+<!-- html5-qrcode barcode scanner -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<!-- Firebase Compat SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+<!-- App modules (order matters) -->
+<script src="firebase.js"></script>
+<script src="scanner.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>

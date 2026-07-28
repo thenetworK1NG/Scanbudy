@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="28" fill="#1a2e1a"/>
+  <!-- barcode bars -->
+  <rect x="34" y="52" width="8"  height="70" rx="2" fill="#4CAF50"/>
+  <rect x="48" y="52" width="4"  height="70" rx="1" fill="#4CAF50"/>
+  <rect x="58" y="52" width="10" height="70" rx="2" fill="#4CAF50"/>
+  <rect x="74" y="52" width="5"  height="70" rx="1" fill="#4CAF50"/>
+  <rect x="85" y="52" width="8"  height="70" rx="2" fill="#4CAF50"/>
+  <rect x="99" y="52" width="4"  height="70" rx="1" fill="#4CAF50"/>
+  <rect x="109" y="52" width="11" height="70" rx="2" fill="#4CAF50"/>
+  <rect x="126" y="52" width="5"  height="70" rx="1" fill="#4CAF50"/>
+  <rect x="137" y="52" width="8"  height="70" rx="2" fill="#4CAF50"/>
+  <rect x="151" y="52" width="4"  height="70" rx="1" fill="#4CAF50"/>
+  <!-- scan line -->
+  <rect x="28" y="128" width="136" height="3" rx="2" fill="#76d275" opacity="0.8"/>
+  <!-- label -->
+  <text x="96" y="158" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="700"
+        fill="#4CAF50" text-anchor="middle" letter-spacing="2">BudScanner</text>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="72" fill="#1a2e1a"/>
+  <rect x="90"  y="138" width="22"  height="188" rx="5" fill="#4CAF50"/>
+  <rect x="126" y="138" width="11"  height="188" rx="3" fill="#4CAF50"/>
+  <rect x="148" y="138" width="28"  height="188" rx="5" fill="#4CAF50"/>
+  <rect x="192" y="138" width="14"  height="188" rx="3" fill="#4CAF50"/>
+  <rect x="222" y="138" width="22"  height="188" rx="5" fill="#4CAF50"/>
+  <rect x="260" y="138" width="11"  height="188" rx="3" fill="#4CAF50"/>
+  <rect x="284" y="138" width="30"  height="188" rx="5" fill="#4CAF50"/>
+  <rect x="330" y="138" width="14"  height="188" rx="3" fill="#4CAF50"/>
+  <rect x="360" y="138" width="22"  height="188" rx="5" fill="#4CAF50"/>
+  <rect x="398" y="138" width="11"  height="188" rx="3" fill="#4CAF50"/>
+  <rect x="74"  y="340" width="364" height="7"   rx="4" fill="#76d275" opacity="0.8"/>
+  <text x="256" y="420" font-family="system-ui,Arial,sans-serif" font-size="36" font-weight="700"
+        fill="#4CAF50" text-anchor="middle" letter-spacing="4">BudScanner</text>
+</svg>
