@@ -119,16 +119,14 @@ async function handleScan(code) {
     if (/^\d{6}$/.test(code)) {
       const product = await findProductByCode(code);
       if (product) {
-        if (product.hiddenFromMenu) {
-          toast('Item not available for sale', 'warn');
-        } else if (product.stockStatus === 'out-of-stock') {
+        if (product.stockStatus === 'out-of-stock') {
           toast('Out of stock', 'warn');
-        } else {
-          openProductView(product);
+          BarcodeScanner.resume();
+          $('scan-status').textContent = 'Point camera at a barcode';
           return;
         }
-        BarcodeScanner.resume();
-        $('scan-status').textContent = 'Point camera at a barcode';
+        /* Hidden-from-menu items are still scannable */
+        openProductView(product);
         return;
       }
       toast('Product not found', 'error');
@@ -341,15 +339,27 @@ function renderCartView() {
     memberBar.hidden = true;
   }
 
-  /* Reset checkout button */
+  /* Checkout button — requires a linked member */
   const chk = $('checkout-btn');
-  chk.disabled    = false;
-  chk.textContent = 'Checkout';
+  const noMemberNotice = $('cart-no-member-notice');
+  if (S.member) {
+    chk.disabled    = false;
+    chk.textContent = 'Checkout';
+    noMemberNotice.hidden = true;
+  } else {
+    chk.disabled    = true;
+    chk.textContent = 'Checkout';
+    noMemberNotice.hidden = false;
+  }
 }
 
 /* ── Checkout ────────────────────────────────────────────────── */
 async function checkout() {
   if (S.cart.length === 0) return;
+  if (!S.member) {
+    toast('Scan a member card first', 'error');
+    return;
+  }
 
   const btn = $('checkout-btn');
   btn.disabled    = true;
