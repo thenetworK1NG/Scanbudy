@@ -10,6 +10,7 @@ const BarcodeScanner = (() => {
   let _scanner    = null;
   let _running    = false;
   let _paused     = false;
+  let _triggered  = false;  // only process barcodes when trigger is held
   let _onSuccess  = null;
   let _onError    = null;
   let _lastCode   = '';
@@ -72,8 +73,16 @@ const BarcodeScanner = (() => {
     _lastTime = 0;
   }
 
+  function press() {
+    _triggered = true;
+    _lastCode = '';
+    _lastTime = 0;
+  }
+  function release() { _triggered = false; }
+
   function isRunning() { return _running; }
   function isPaused()  { return _paused;  }
+  function isTriggered() { return _triggered; }
 
   /* Check whether a camera is accessible */
   async function cameraAvailable() {
@@ -87,6 +96,7 @@ const BarcodeScanner = (() => {
 
   function _handleSuccess(text) {
     if (_paused) return;
+    if (!_triggered) return;
 
     const now = Date.now();
     if (text === _lastCode && (now - _lastTime) < DEBOUNCE_MS) return;
@@ -100,5 +110,5 @@ const BarcodeScanner = (() => {
     if (_onSuccess) _onSuccess(text.trim());
   }
 
-  return { start, stop, pause, resume, isRunning, isPaused, cameraAvailable };
+  return { start, stop, pause, resume, press, release, isRunning, isPaused, isTriggered, cameraAvailable };
 })();

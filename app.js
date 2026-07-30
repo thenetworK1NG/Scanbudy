@@ -48,7 +48,7 @@ function showView(name) {
       startCamera();
     } else {
       BarcodeScanner.resume();
-      $('scan-status').textContent = 'Point camera at a barcode';
+      $('scan-status').textContent = 'Hold button to scan';
     }
     refreshScanHeader();
   } else {
@@ -70,7 +70,7 @@ async function startCamera() {
     });
     S.scannerStarted = true;
     $('scan-loader').hidden = true;
-    $('scan-status').textContent = 'Point camera at a barcode';
+    $('scan-status').textContent = 'Hold button to scan';
   } catch (e) {
     $('scan-status').textContent = '⚠ Could not start camera';
     $('scan-loader').hidden = true;
@@ -111,7 +111,7 @@ async function handleScan(code) {
       }
       toast('Member not found', 'error');
       BarcodeScanner.resume();
-      $('scan-status').textContent = 'Point camera at a barcode';
+      $('scan-status').textContent = 'Hold button to scan';
       return;
     }
 
@@ -122,7 +122,7 @@ async function handleScan(code) {
         if (product.stockStatus === 'out-of-stock') {
           toast('Out of stock', 'warn');
           BarcodeScanner.resume();
-          $('scan-status').textContent = 'Point camera at a barcode';
+          $('scan-status').textContent = 'Hold button to scan';
           return;
         }
         /* Hidden-from-menu items are still scannable */
@@ -131,7 +131,7 @@ async function handleScan(code) {
       }
       toast('Product not found', 'error');
       BarcodeScanner.resume();
-      $('scan-status').textContent = 'Point camera at a barcode';
+      $('scan-status').textContent = 'Hold button to scan';
       return;
     }
 
@@ -145,7 +145,7 @@ async function handleScan(code) {
       }
       toast('Member not found', 'error');
       BarcodeScanner.resume();
-      $('scan-status').textContent = 'Point camera at a barcode';
+      $('scan-status').textContent = 'Hold button to scan';
       return;
     }
 
@@ -158,13 +158,13 @@ async function handleScan(code) {
 
     toast('Barcode not recognised', 'warn');
     BarcodeScanner.resume();
-    $('scan-status').textContent = 'Point camera at a barcode';
+    $('scan-status').textContent = 'Hold button to scan';
 
   } catch (err) {
     console.error('Scan error:', err);
     toast('Lookup error — try again', 'error');
     BarcodeScanner.resume();
-    $('scan-status').textContent = 'Point camera at a barcode';
+    $('scan-status').textContent = 'Hold button to scan';
   } finally {
     S.busy = false;
   }
@@ -475,6 +475,25 @@ function wireUI() {
   $('mv-cancel-btn').addEventListener('click', function() {
     S.pendingMember = null;
     showView('scan');
+  });
+
+  /* Scan view — hold-to-scan trigger button */
+  var trigger = $('scan-trigger');
+  trigger.addEventListener('pointerdown', function(e) {
+    e.preventDefault();
+    BarcodeScanner.press();
+    trigger.classList.add('active');
+    $('scan-status').textContent = 'Scanning\u2026';
+  });
+  trigger.addEventListener('pointerup', function(e) {
+    BarcodeScanner.release();
+    trigger.classList.remove('active');
+    $('scan-status').textContent = 'Hold button to scan';
+  });
+  trigger.addEventListener('pointercancel', function(e) {
+    BarcodeScanner.release();
+    trigger.classList.remove('active');
+    $('scan-status').textContent = 'Hold button to scan';
   });
 
   /* Scan view — cart badge */

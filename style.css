@@ -172,15 +172,23 @@ button:active { opacity: .78; transform: scale(.97); }
   flex: 1;
   position: relative;
   overflow: hidden;
-  background: #000;
+  background: var(--bg);
 }
 
+/* Camera only visible inside the scan frame */
 #reader {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(70vw, 280px);
+  aspect-ratio: 2.1 / 1;
+  border-radius: 6px;
+  overflow: hidden;
+  z-index: 1;
 }
 
-/* html5-qrcode injects its own video/canvas — make it fill the container */
+/* html5-qrcode injects its own video/canvas — make it fill the reader */
 #reader video,
 #reader canvas {
   width: 100% !important;
@@ -207,14 +215,12 @@ button:active { opacity: .78; transform: scale(.97); }
   justify-content: center;
 }
 
-/* Darkened corners */
+/* Dark background behind the frame (camera only shows inside the frame) */
 .scan-overlay::before {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(to bottom, rgba(0,0,0,.55) 0%, transparent 28%, transparent 72%, rgba(0,0,0,.55) 100%),
-    linear-gradient(to right,  rgba(0,0,0,.55) 0%, transparent 18%, transparent 82%, rgba(0,0,0,.55) 100%);
+  background: var(--bg);
 }
 
 /* The scan frame box */
@@ -273,6 +279,36 @@ button:active { opacity: .78; transform: scale(.97); }
   0%   { top: 6px;  opacity: 1; }
   50%  { top: calc(100% - 8px); opacity: 1; }
   100% { top: 6px;  opacity: 1; }
+}
+
+/* Hold-to-scan trigger button */
+.scan-trigger {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 14px 36px;
+  border-radius: 30px;
+  background: var(--green);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: .5px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.6);
+  pointer-events: auto;
+  transition: background .15s, transform .1s, box-shadow .15s;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  min-width: 180px;
+}
+
+.scan-trigger:active,
+.scan-trigger.active {
+  background: var(--green-lt);
+  transform: translateX(-50%) scale(.95);
+  box-shadow: 0 0 24px rgba(76,175,80,.5);
 }
 
 /* Pulse on successful scan */
