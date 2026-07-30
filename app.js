@@ -25,6 +25,10 @@ function esc(s) {
 
 const $ = id => document.getElementById(id);
 
+function playSound(file) {
+  try { new Audio(file).play(); } catch (_) {}
+}
+
 /* ── App state ──────────────────────────────────────────────── */
 const S = {
   cart:           [],    // [{ itemId, itemName, category, unit, pricePerUnit, quantity, total }]
@@ -106,6 +110,7 @@ async function handleScan(code) {
     if (/^\d{5}$/.test(code)) {
       const member = await findMemberByAuthKey(code);
       if (member) {
+        playSound('scanmember.mp3');
         openMemberView(member);
         return;
       }
@@ -126,6 +131,7 @@ async function handleScan(code) {
           return;
         }
         /* Hidden-from-menu items are still scannable */
+        playSound('scanitem.mp3');
         openProductView(product);
         return;
       }
@@ -140,6 +146,7 @@ async function handleScan(code) {
       const num = code.toUpperCase().replace(/^BUD(\d)/, 'BUD-$1');
       const member = await findMemberByNumber(num);
       if (member) {
+        playSound('scanmember.mp3');
         openMemberView(member);
         return;
       }
@@ -152,6 +159,7 @@ async function handleScan(code) {
     /* ── Unknown: try product lookup as last resort ── */
     const fallback = await findProductByCode(code);
     if (fallback) {
+      playSound('scanitem.mp3');
       openProductView(fallback);
       return;
     }
