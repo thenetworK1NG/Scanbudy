@@ -284,31 +284,51 @@ button:active { opacity: .78; transform: scale(.97); }
 /* Hold-to-scan trigger button */
 .scan-trigger {
   position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 32px;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
   z-index: 20;
-  padding: 14px 36px;
-  border-radius: 30px;
-  background: var(--green);
-  color: #fff;
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: .5px;
-  box-shadow: 0 4px 24px rgba(0,0,0,.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
   pointer-events: auto;
-  transition: background .15s, transform .1s, box-shadow .15s;
-  -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   user-select: none;
-  min-width: 180px;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
 }
 
-.scan-trigger:active,
-.scan-trigger.active {
-  background: var(--green-lt);
-  transform: translateX(-50%) scale(.95);
-  box-shadow: 0 0 24px rgba(76,175,80,.5);
+.scan-trigger-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .1s;
+}
+
+.scan-trigger-icon img {
+  width: 96px;
+  height: 96px;
+  display: block;
+  pointer-events: none;
+}
+
+.scan-trigger-label {
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: .3px;
+  white-space: nowrap;
+}
+
+.scan-trigger:active .scan-trigger-icon,
+.scan-trigger.active .scan-trigger-icon {
+  transform: scale(.9);
 }
 
 /* Pulse on successful scan */
