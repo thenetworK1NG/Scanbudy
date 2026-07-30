@@ -60,7 +60,7 @@ async function findProductByCode(code) {
  * Normalise raw member DB data into a plain object.
  */
 function _normaliseMember(key, d) {
-  return {
+  var member = {
     id:             key,
     memberNumber:   d.memberNumber   || '',
     memberName:     d.memberName     || '',
@@ -70,6 +70,13 @@ function _normaliseMember(key, d) {
     purchaseCount:  Number(d.purchaseCount) || 0,
     expiryDate:     d.expiryDate ? new Date(d.expiryDate) : null
   };
+  // Pass through any additional raw fields from the database
+  Object.keys(d).forEach(function(k) {
+    if (!(k in member)) {
+      member[k] = d[k];
+    }
+  });
+  return member;
 }
 
 /**

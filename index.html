@@ -24,17 +24,23 @@
   <div class="scan-header">
     <div class="scan-header-title">🌿 BudScanner</div>
 
-    <!-- Linked-member badge (hidden until a member is scanned) -->
-    <div id="scan-member-badge" class="scan-member-badge" hidden>
-      <span class="badge-dot"></span>
-      <span id="scan-member-name">Member</span>
-    </div>
-
     <!-- Cart badge button -->
     <button id="scan-cart-badge" class="scan-cart-badge" aria-label="View cart" hidden>
       🛒
       <span class="cart-count-pip" id="scan-cart-count">0</span>
     </button>
+
+    <!-- Member check mode toggle -->
+    <button id="member-check-btn" class="member-check-btn">
+      <svg class="member-check-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/>
+        <path d="M2 18c0-4 3.6-7 8-7s8 3 8 7"/>
+      </svg>
+      <span class="member-check-label">Check</span>
+    </button>
+
+    <!-- Settings button -->
+    <button id="settings-btn" class="settings-btn" aria-label="Settings">⚙</button>
 
     <!-- PWA install -->
     <button id="install-btn" class="install-btn" hidden>↓ Install</button>
@@ -72,6 +78,42 @@
   <!-- Status text -->
   <div class="scan-status-bar">
     <span id="scan-status">Starting camera…</span>
+  </div>
+
+  <!-- Settings panel overlay -->
+  <div id="settings-panel" class="settings-panel" hidden>
+    <div class="settings-backdrop"></div>
+    <div class="settings-modal">
+      <div class="settings-modal-header">
+        <h3>📦 Local Cache</h3>
+        <button id="settings-close" class="settings-close">✕</button>
+      </div>
+      <div class="settings-modal-body">
+        <div class="settings-row">
+          <span>Cached Products</span>
+          <span id="settings-products" class="settings-val">0</span>
+        </div>
+        <div class="settings-row">
+          <span>Cached Members</span>
+          <span id="settings-members" class="settings-val">0</span>
+        </div>
+        <div class="settings-row">
+          <span>Last Sync</span>
+          <span id="settings-last-sync" class="settings-val">Never</span>
+        </div>
+        <div class="settings-row">
+          <span>Scan Sounds</span>
+          <label class="switch">
+            <input type="checkbox" id="settings-sound-toggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+      <div class="settings-modal-footer">
+        <button id="settings-sync-btn" class="btn-settings-sync">↻ Sync Now</button>
+        <button id="settings-clear-btn" class="btn-settings-clear">Clear Cache</button>
+      </div>
+    </div>
   </div>
 
 </div><!-- #view-scan -->
@@ -143,10 +185,10 @@
     <div id="mv-number"     class="mv-number">BUD-000</div>
     <div id="mv-name"       class="mv-name">Member Name</div>
     <div class="mv-stats">
-      <span id="mv-spent">Spent: R0.00</span>
       <span id="mv-visits">Visits: 0</span>
     </div>
     <div id="mv-expiry" class="mv-expiry"></div>
+    <div id="mv-details" class="mv-details"></div>
   </div>
 
   <!-- Action buttons -->
@@ -191,9 +233,9 @@
       <span class="cart-total-amount" id="cart-grand-total">R0.00</span>
     </div>
     <!-- Shown when no member is linked -->
-    <div id="cart-no-member-notice" class="cart-no-member-notice" hidden>
+    <button id="cart-no-member-notice" class="cart-no-member-notice" hidden>
       <span>🪪</span> Scan a member card to checkout
-    </div>
+    </button>
     <div class="cart-actions">
       <button id="cart-scan-more" class="btn-scan-more">+ Scan More</button>
       <button id="checkout-btn"   class="btn-checkout">Checkout</button>
@@ -223,6 +265,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
 <!-- App modules (order matters) -->
 <script src="firebase.js"></script>
+<script src="sync.js"></script>
 <script src="scanner.js"></script>
 <script src="app.js"></script>
 

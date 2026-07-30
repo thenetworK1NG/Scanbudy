@@ -25,19 +25,29 @@ function esc(s) {
 
 const $ = id => document.getElementById(id);
 
+let _soundEnabled = localStorage.getItem('budscanner_sound') !== 'off';
+
 function playSound(file) {
+  if (!_soundEnabled) return;
   try { new Audio(file).play(); } catch (_) {}
+}
+
+function toggleSound(on) {
+  _soundEnabled = on;
+  localStorage.setItem('budscanner_sound', on ? 'on' : 'off');
 }
 
 /* ── App state ──────────────────────────────────────────────── */
 const S = {
-  cart:           [],    // [{ itemId, itemName, category, unit, pricePerUnit, quantity, total }]
-  member:         null,  // currently-linked member object
-  pendingMember:  null,  // member waiting for confirm in member-view
-  product:        null,  // product being quantified in product-view
-  view:           'scan',
-  scannerStarted: false,
-  busy:           false  // prevents double-scan processing
+  cart:             [],    // [{ itemId, itemName, category, unit, pricePerUnit, quantity, total }]
+  member:           null,  // currently-linked member object
+  pendingMember:    null,  // member waiting for confirm in member-view
+  product:          null,  // product being quantified in product-view
+  view:             'scan',
+  scannerStarted:   false,
+  busy:             false, // prevents double-scan processing
+  memberCheckMode:  false, // member-only scan mode
+  pendingCartLink:  false  // return to cart after linking a member
 };
 
 /* ── Views ──────────────────────────────────────────────────── */
@@ -52,7 +62,9 @@ function showView(name) {
       startCamera();
     } else {
       BarcodeScanner.resume();
-      $('scan-status').textContent = 'Hold button to scan';
+      $('scan-status').textContent = S.memberCheckMode ? 'Scan a member card'
+        : S.pendingCartLink ? 'Scan a member card'
+        : 'Hold button to scan';
     }
     refreshScanHeader();
   } else {
@@ -74,7 +86,7 @@ async function startCamera() {
     });
     S.scannerStarted = true;
     $('scan-loader').hidden = true;
-    $('scan-status').textContent = 'Hold button to scan';
+    $('scan-status').textContent = S.memberCheckMode ? 'Scan a member card' : 'Hold button to scan';
   } catch (e) {
     $('scan-status').textContent = '⚠ Could not start camera';
     $('scan-loader').hidden = true;
@@ -83,15 +95,6 @@ async function startCamera() {
 
 /* ── Scan header refresh ────────────────────────────────────── */
 function refreshScanHeader() {
-  /* Member badge */
-  const memberBadge = $('scan-member-badge');
-  if (S.member) {
-    $('scan-member-name').textContent = S.member.memberName || S.member.memberNumber;
-    memberBadge.hidden = false;
-  } else {
-    memberBadge.hidden = true;
-  }
-
   /* Cart badge */
   const totalQty = S.cart.reduce((acc, i) => acc + i.quantity, 0);
   $('scan-cart-count').textContent = totalQty;
@@ -106,10 +109,29 @@ async function handleScan(code) {
   showPulse();
 
   try {
+    /* ── Member-check mode: only accept member codes ── */
+    if (S.memberCheckMode) {
+      if (/^\d{5}$/.test(code) || /^BUD-?\d+$/i.test(code)) {
+        /* falls through to normal member-handling below */
+      } else {
+        toast('Not a member barcode', 'warn');
+        BarcodeScanner.resume();
+        $('scan-status').textContent = 'Scan a member card';
+        return;
+      }
+    }
+
     /* ── 5-digit numeric → member auth key ── */
     if (/^\d{5}$/.test(code)) {
+      const cached = SmartSync.getCachedMemberByAuthKey(code);
+      if (cached) {
+        playSound('scanmember.mp3');
+        openMemberView(cached);
+        return;
+      }
       const member = await findMemberByAuthKey(code);
       if (member) {
+        SmartSync.cacheMember(member);
         playSound('scanmember.mp3');
         openMemberView(member);
         return;
@@ -122,8 +144,21 @@ async function handleScan(code) {
 
     /* ── 6-digit numeric → product code ── */
     if (/^\d{6}$/.test(code)) {
+      const cached = SmartSync.getCachedProduct(code);
+      if (cached) {
+        if (cached.stockStatus === 'out-of-stock') {
+          toast('Out of stock', 'warn');
+          BarcodeScanner.resume();
+          $('scan-status').textContent = 'Hold button to scan';
+          return;
+        }
+        playSound('scanitem.mp3');
+        openProductView(cached);
+        return;
+      }
       const product = await findProductByCode(code);
       if (product) {
+        SmartSync.cacheProduct(product);
         if (product.stockStatus === 'out-of-stock') {
           toast('Out of stock', 'warn');
           BarcodeScanner.resume();
@@ -144,8 +179,15 @@ async function handleScan(code) {
     /* ── BUD-NNN or BUDNNN → member number ── */
     if (/^BUD-?\d+$/i.test(code)) {
       const num = code.toUpperCase().replace(/^BUD(\d)/, 'BUD-$1');
+      const cached = SmartSync.getCachedMemberByNumber(num);
+      if (cached) {
+        playSound('scanmember.mp3');
+        openMemberView(cached);
+        return;
+      }
       const member = await findMemberByNumber(num);
       if (member) {
+        SmartSync.cacheMember(member);
         playSound('scanmember.mp3');
         openMemberView(member);
         return;
@@ -157,8 +199,15 @@ async function handleScan(code) {
     }
 
     /* ── Unknown: try product lookup as last resort ── */
+    const cached = SmartSync.getCachedProduct(code);
+    if (cached) {
+      playSound('scanitem.mp3');
+      openProductView(cached);
+      return;
+    }
     const fallback = await findProductByCode(code);
     if (fallback) {
+      SmartSync.cacheProduct(fallback);
       playSound('scanitem.mp3');
       openProductView(fallback);
       return;
@@ -272,18 +321,59 @@ function openMemberView(member) {
 
   $('mv-number').textContent  = member.memberNumber;
   $('mv-name').textContent    = member.memberName;
-  $('mv-spent').textContent   = `Spent: ${fmt(member.totalSpent || 0)}`;
   $('mv-visits').textContent  = `Visits: ${member.purchaseCount || 0}`;
 
+  /* Build dynamic details from all member fields except excluded ones */
+  var detailsEl = $('mv-details');
+  var exclude = { id:1, memberNumber:1, memberName:1, membershipType:1, authKey:1, totalSpent:1, purchaseCount:1, expiryDate:1 };
+  var labelMap = {
+    email:'Email', phone:'Phone', address:'Address', dateOfBirth:'Date of Birth',
+    idNumber:'ID Number', createdDate:'Member Since', notes:'Notes',
+    medicalId:'Medical ID', caregiver:'Caregiver', referral:'Referred By'
+  };
+  var lines = [];
+  Object.keys(member).forEach(function(k) {
+    if (exclude[k]) return;
+    var val = member[k];
+    if (val === null || val === undefined || val === '' || val === 0) return;
+    if (val instanceof Date) val = val.toLocaleDateString('en-ZA');
+    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) {
+      var dv = new Date(val);
+      if (!isNaN(dv)) val = dv.toLocaleDateString('en-ZA');
+    }
+    if (typeof val === 'boolean') val = val ? 'Yes' : 'No';
+    val = String(val);
+    if (val.length > 80) val = val.slice(0, 80) + '\u2026';
+    var label = labelMap[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, function(s){return s.toUpperCase();}).trim();
+    lines.push('<div class="mv-detail-row"><span class="mv-detail-label">' + esc(label) + '</span><span class="mv-detail-value">' + esc(val) + '</span></div>');
+  });
+  detailsEl.innerHTML = lines.join('');
+
+  if (S.memberCheckMode) {
+    $('mv-link-btn').hidden = true;
+    $('mv-cancel-btn').textContent = 'Done';
+  } else if (S.pendingCartLink) {
+    $('mv-link-btn').hidden = false;
+    $('mv-cancel-btn').textContent = 'Back to Cart';
+  } else {
+    $('mv-link-btn').hidden = false;
+    $('mv-cancel-btn').textContent = 'Cancel \u2014 Back to Scan';
+  }
   /* Show "Unlink" only if this member is already linked to the current session */
   $('mv-unlink-btn').hidden = !(S.member && S.member.id === member.id);
 
   const expiryEl = $('mv-expiry');
   if (member.expiryDate) {
-    const expired = member.expiryDate < new Date();
-    expiryEl.textContent = (expired ? '⚠ Expired: ' : 'Expires: ')
-      + member.expiryDate.toLocaleDateString('en-ZA');
-    expiryEl.className = 'mv-expiry' + (expired ? ' expired' : '');
+    var expiryDate = member.expiryDate instanceof Date ? member.expiryDate : new Date(member.expiryDate);
+    if (!isNaN(expiryDate)) {
+      var expired = expiryDate < new Date();
+      expiryEl.textContent = (expired ? '⚠ Expired: ' : 'Expires: ')
+        + expiryDate.toLocaleDateString('en-ZA');
+      expiryEl.className = 'mv-expiry' + (expired ? ' expired' : '');
+    } else {
+      expiryEl.textContent = '';
+      expiryEl.className = 'mv-expiry';
+    }
   } else {
     expiryEl.textContent = '';
     expiryEl.className   = 'mv-expiry';
@@ -442,6 +532,33 @@ function showPulse() {
   setTimeout(function() { frame.classList.remove('pulse'); }, 700);
 }
 
+/* ── Settings panel ──────────────────────────────────────────── */
+function openSettings() {
+  refreshSettingsStats();
+  $('settings-sound-toggle').checked = _soundEnabled;
+  $('settings-panel').hidden = false;
+}
+
+function closeSettings() {
+  $('settings-panel').hidden = true;
+}
+
+function refreshSettingsStats() {
+  var stats = SmartSync.getStats();
+  $('settings-products').textContent = stats.products;
+  $('settings-members').textContent = stats.members;
+  $('settings-last-sync').textContent = SmartSync.formatTime(stats.lastSync);
+}
+
+/* ── Member check mode ───────────────────────────────────────── */
+function toggleMemberCheckMode() {
+  S.memberCheckMode = !S.memberCheckMode;
+  var btn = $('member-check-btn');
+  btn.classList.toggle('active', S.memberCheckMode);
+  $('scan-status').textContent = S.memberCheckMode ? 'Scan a member card' : 'Hold button to scan';
+  refreshScanHeader();
+}
+
 /* ── PWA install prompt ──────────────────────────────────────── */
 var _installPrompt = null;
 window.addEventListener('beforeinstallprompt', function(e) {
@@ -471,8 +588,11 @@ function wireUI() {
   $('mv-link-btn').addEventListener('click', function() {
     S.member = S.pendingMember;
     S.pendingMember = null;
+    var goToCart = S.pendingCartLink;
+    S.pendingCartLink = false;
     toast('\u2713 ' + S.member.memberName + ' linked', 'success');
-    showView('scan');
+    if (goToCart) renderCartView();
+    showView(goToCart ? 'cart' : 'scan');
   });
   $('mv-unlink-btn').addEventListener('click', function() {
     S.member = null;
@@ -482,7 +602,9 @@ function wireUI() {
   });
   $('mv-cancel-btn').addEventListener('click', function() {
     S.pendingMember = null;
-    showView('scan');
+    var goToCart = S.pendingCartLink;
+    S.pendingCartLink = false;
+    showView(goToCart ? 'cart' : 'scan');
   });
 
   /* Scan view — hold-to-scan trigger button */
@@ -504,6 +626,37 @@ function wireUI() {
     $('scan-status').textContent = 'Hold button to scan';
   });
 
+  /* Scan view — member check toggle */
+  $('member-check-btn').addEventListener('click', toggleMemberCheckMode);
+
+  /* Scan view — settings button */
+  $('settings-btn').addEventListener('click', openSettings);
+
+  /* Settings panel */
+  $('settings-close').addEventListener('click', closeSettings);
+  $('settings-panel').addEventListener('click', function(e) {
+    if (e.target === $('settings-panel')) closeSettings();
+  });
+  $('settings-sync-btn').addEventListener('click', function() {
+    var btn = $('settings-sync-btn');
+    btn.disabled = true;
+    btn.textContent = 'Syncing\u2026';
+    SmartSync.sync().then(function() {
+      refreshSettingsStats();
+      btn.disabled = false;
+      btn.textContent = '\u21BB Sync Now';
+    });
+  });
+  $('settings-clear-btn').addEventListener('click', function() {
+    if (confirm('Clear all locally cached data?')) {
+      localStorage.removeItem('budscanner_cache');
+      refreshSettingsStats();
+    }
+  });
+  $('settings-sound-toggle').addEventListener('change', function() {
+    toggleSound(this.checked);
+  });
+
   /* Scan view — cart badge */
   $('scan-cart-badge').addEventListener('click', openCartView);
 
@@ -511,11 +664,16 @@ function wireUI() {
   $('cart-back-btn').addEventListener('click',  function() { showView('scan'); });
   $('cart-scan-more').addEventListener('click', function() { showView('scan'); });
   $('checkout-btn').addEventListener('click',   checkout);
+  $('cart-no-member-notice').addEventListener('click', function() {
+    S.pendingCartLink = true;
+    showView('scan');
+  });
   $('cart-remove-member').addEventListener('click', function() {
     S.member = null;
     renderCartView();
     refreshScanHeader();
   });
+  $('cart-no-member-notice').addEventListener('click', function() { showView('scan'); });
 
   /* Success view */
   $('new-sale-btn').addEventListener('click', function() { showView('scan'); });
@@ -539,4 +697,5 @@ if ('serviceWorker' in navigator) {
 document.addEventListener('DOMContentLoaded', function() {
   wireUI();
   showView('scan');
+  SmartSync.startAutoSync();
 });
